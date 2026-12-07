@@ -14,6 +14,10 @@
     userEditId: '',
     csrf: '',
     viewData: null,
+    statistikMapels: null,
+    statistikKelas: null,
+    statistikKind: 'siswa',
+    statistikSiswaId: '',
     tableSort: {
       per_semester: { key: 'nama', dir: 'asc' },
       semua_semester: { key: 'nama', dir: 'asc' },
@@ -743,6 +747,361 @@
       </div>`;
   }
 
+  const CHART_COLORS = ['#0f5c45', '#c9a227', '#1d4ed8', '#b45309', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f'];
+
+  /** @param {{label:string,color?:string,points:({x:string,y:?number}|null)[]}[]} series */
+  function lineChartSvg(series, opts = {}) {
+    const W = opts.width || 560;
+    const H = opts.height || 220;
+    const pad = { t: 18, r: 14, b: 34, l: 36 };
+    const labels = opts.labels || [];
+    const n = Math.max(labels.length, ...series.map((s) => (s.points || []).length), 1);
+    const vals = series.flatMap((s) => (s.points || []).map((p) => (p && p.y != null && !Number.isNaN(Number(p.y)) ? Number(p.y) : null)).filter((v) => v != null));
+    let yMin = opts.yMin != null ? opts.yMin : (vals.length ? Math.min(...vals) : 0);
+    let yMax = opts.yMax != null ? opts.yMax : (vals.length ? Math.max(...vals) : 100);
+    if (opts.padY !== false) {
+      const span = Math.max(yMax - yMin, 1);
+      yMin = Math.max(0, Math.floor(yMin - span * 0.08));
+      yMax = Math.min(100, Math.ceil(yMax + span * 0.08));
+      if (yMax <= yMin) yMax = yMin + 1;
+    }
+    const innerW = W - pad.l - pad.r;
+    const innerH = H - pad.t - pad.b;
+    const xAt = (i) => pad.l + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW);
+    const yAt = (v) => pad.t + innerH - ((Number(v) - yMin) / (yMax - yMin)) * innerH;
+
+    const grid = [];
+    const ticks = 4;
+    for (let i = 0; i <= ticks; i++) {
+      const v = yMin + ((yMax - yMin) * i) / ticks;
+      const y = yAt(v);
+      grid.push(`<line class="chart-grid" x1="${pad.l}" y1="${y.toFixed(1)}" x2="${(W - pad.r).toFixed(1)}" y2="${y.toFixed(1)}" />`);
+      grid.push(`<text class="chart-axis" x="${pad.l - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end">${esc(String(Math.round(v)))}</text>`);
+    }
+
+    const xLabels = labels.map((lab, i) => {
+      const x = xAt(i);
+      return `<text class="chart-axis" x="${x.toFixed(1)}" y="${(H - 10).toFixed(1)}" text-anchor="middle">${esc(String(lab))}</text>`;
+    }).join('');
+
+    const paths = series.map((s, si) => {
+      const color = s.color || CHART_COLORS[si % CHART_COLORS.length];
+      const pts = [];
+      const dots = [];
+      (s.points || []).forEach((p, i) => {
+        if (!p || p.y == null || Number.isNaN(Number(p.y))) return;
+        const x = xAt(i);
+        const y = yAt(p.y);
+        pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+        const tip = `${s.label}: ${fmtRata(p.y)}${p.x ? ` · ${p.x}` : ''}`;
+        dots.push(`<circle class="chart-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${color}"><title>${esc(tip)}</title></circle>`);
+      });
+      if (pts.length < 1) return '';
+      const line = pts.length === 1
+        ? ''
+        : `<polyline class="chart-line" fill="none" stroke="${color}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="${pts.join(' ')}" />`;
+      return `${line}${dots.join('')}`;
+    }).join('');
+
+    const legend = series.filter((s) => (s.points || []).some((p) => p && p.y != null)).map((s, si) => {
+      const color = s.color || CHART_COLORS[si % CHART_COLORS.length];
+      return `<span class="chart-legend-item"><i style="background:${color}"></i>${esc(s.label)}</span>`;
+    }).join('');
+
+    return `
+      <div class="line-chart">
+        <svg viewBox="0 0 ${W} ${H}" width="100%" height="${opts.svgHeight || 220}" role="img" aria-label="${esc(opts.aria || 'Grafik garis nilai')}">
+          ${grid.join('')}
+          ${xLabels}
+          ${paths}
+        </svg>
+        ${legend ? `<div class="chart-legend">${legend}</div>` : ''}
+      </div>`;
+  }
+
+  function semesterChartLabels(semesters) {
+    return (semesters || []).map((x) => `S${x.semester_ke}`);
+  }
+
+  function rataRataSeries(semesters) {
+    return [{
+      label: 'Rata-rata',
+      color: '#0f5c45',
+      points: (semesters || []).map((x) => ({
+        x: `SEM ${x.semester_ke}`,
+        y: x.rata_rata == null || Number.isNaN(Number(x.rata_rata)) ? null : Number(x.rata_rata),
+      })),
+    }];
+  }
+
+  function mapelSeriesFromTrend(subjectTrend, selectedNames, labelsByKe) {
+    const names = selectedNames || [];
+    return names.map((name, i) => {
+      const t = subjectTrend?.[name];
+      const byKe = Object.create(null);
+      (t?.series || []).forEach((p) => {
+        byKe[Number(p.semester_ke)] = p.nilai == null || Number.isNaN(Number(p.nilai)) ? null : Number(p.nilai);
+      });
+      return {
+        label: name,
+        color: CHART_COLORS[(i + 1) % CHART_COLORS.length],
+        points: labelsByKe.map((ke) => ({
+          x: `SEM ${ke}`,
+          y: byKe[ke] != null ? byKe[ke] : null,
+        })),
+      };
+    });
+  }
+
+  function defaultStatistikMapels(subjectTrend, limit = 4) {
+    return Object.entries(subjectTrend || {})
+      .sort((a, b) => (b[1].rata ?? -1) - (a[1].rata ?? -1))
+      .slice(0, limit)
+      .map(([name]) => name);
+  }
+
+  function defaultStatistikKelas(model, limit = 6) {
+    const ranked = (model.kelasList || []).map((nama) => {
+      const vals = Object.values(model.matrix?.[nama] || {}).filter((v) => v != null && !Number.isNaN(Number(v))).map(Number);
+      const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : -1;
+      return { nama, avg };
+    }).sort((a, b) => b.avg - a.avg);
+    return ranked.slice(0, limit).map((x) => x.nama);
+  }
+
+  /** Agregasi rata-rata kelas dari payload rekap. */
+  function buildKelasStatistikModel(data, mode) {
+    const matrix = Object.create(null);
+    const semSet = new Set();
+    const push = (kelas, ke, val) => {
+      const nama = String(kelas || '').trim() || '—';
+      const semKe = Number(ke);
+      if (!Number.isFinite(semKe) || semKe <= 0) return;
+      const y = val == null || Number.isNaN(Number(val)) ? null : Number(val);
+      if (!matrix[nama]) matrix[nama] = Object.create(null);
+      matrix[nama][semKe] = y;
+      semSet.add(semKe);
+    };
+
+    if (mode === 'per_semester') {
+      (data?.groups || []).forEach((g) => {
+        push(g.kelas, g.semester_ke, g.ringkasan?.rata_avg);
+      });
+    } else if (mode === 'semua_semester') {
+      const buckets = Object.create(null);
+      (data?.siswa || []).forEach((s) => {
+        (s.semesters || []).forEach((sem) => {
+          const nama = String(sem.kelas || '').trim() || '—';
+          const ke = Number(sem.semester_ke);
+          const y = sem.rata_rata == null || Number.isNaN(Number(sem.rata_rata)) ? null : Number(sem.rata_rata);
+          if (!Number.isFinite(ke) || ke <= 0 || y == null) return;
+          const key = `${nama}\0${ke}`;
+          if (!buckets[key]) buckets[key] = { kelas: nama, ke, vals: [] };
+          buckets[key].vals.push(y);
+        });
+      });
+      Object.values(buckets).forEach((b) => {
+        const avg = b.vals.length
+          ? Math.round((b.vals.reduce((a, c) => a + c, 0) / b.vals.length) * 10) / 10
+          : null;
+        push(b.kelas, b.ke, avg);
+      });
+    }
+
+    const kelasList = Object.keys(matrix).sort((a, b) => a.localeCompare(b, 'id'));
+    const semKeys = [...semSet].sort((a, b) => a - b);
+    const snapshot = kelasList.map((nama) => {
+      const vals = semKeys
+        .map((ke) => matrix[nama]?.[ke])
+        .filter((v) => v != null && !Number.isNaN(Number(v)))
+        .map(Number);
+      return {
+        kelas: nama,
+        y: vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 : null,
+      };
+    });
+
+    return { kelasList, semKeys, matrix, snapshot };
+  }
+
+  function kelasTrenSeries(model, selectedKelas) {
+    const keys = model.semKeys || [];
+    return (selectedKelas || []).map((nama, i) => ({
+      label: nama,
+      color: CHART_COLORS[i % CHART_COLORS.length],
+      points: keys.map((ke) => ({
+        x: `SEM ${ke}`,
+        y: model.matrix?.[nama]?.[ke] != null ? Number(model.matrix[nama][ke]) : null,
+      })),
+    }));
+  }
+
+  function kelasSnapshotSeries(model) {
+    return [{
+      label: 'Rata-rata kelas',
+      color: '#0f5c45',
+      points: (model.snapshot || []).map((row) => ({
+        x: row.kelas,
+        y: row.y,
+      })),
+    }];
+  }
+
+  function closeStatistikModal() {
+    const modal = $('#statistikModal');
+    if (modal) modal.hidden = true;
+  }
+
+  function renderStatistikSiswaBody(siswa, selectedMapels) {
+    const body = $('#statistikModalBody');
+    if (!body || !siswa) return;
+    const semesters = siswa.semesters || [];
+    const labels = semesterChartLabels(semesters);
+    const keys = semesters.map((x) => Number(x.semester_ke));
+    const trend = siswa.subject_trend || {};
+    const mapelNames = Object.keys(trend).sort((a, b) => String(a).localeCompare(String(b), 'id'));
+    const selected = (selectedMapels || []).filter((n) => trend[n]);
+    state.statistikKind = 'siswa';
+    state.statistikMapels = selected;
+
+    const chips = mapelNames.map((name) => {
+      const on = selected.includes(name);
+      return `<button type="button" class="chip${on ? ' active' : ''}" data-statistik-mapel="${esc(name)}" aria-pressed="${on ? 'true' : 'false'}">${esc(name)}</button>`;
+    }).join('');
+
+    body.innerHTML = `
+      <section class="statistik-block">
+        <h3>Rata-rata per semester</h3>
+        <p class="muted">Tren nilai rata-rata rapor siswa dari semester ke semester.</p>
+        ${lineChartSvg(rataRataSeries(semesters), { labels, aria: 'Grafik rata-rata per semester', height: 210, svgHeight: 210 })}
+      </section>
+      <section class="statistik-block">
+        <h3>Tren nilai mapel</h3>
+        <p class="muted">Pilih mapel untuk membandingkan garis nilai lintas semester.</p>
+        <div class="chip-row">${chips || '<span class="muted">Tidak ada data mapel.</span>'}</div>
+        ${selected.length
+          ? lineChartSvg(mapelSeriesFromTrend(trend, selected, keys), { labels, aria: 'Grafik tren nilai mapel', height: 230, svgHeight: 230 })
+          : '<div class="empty" style="padding:1.5rem 0.5rem">Pilih minimal satu mapel.</div>'}
+      </section>`;
+  }
+
+  function renderStatistikKelasBody(model, selectedKelas) {
+    const body = $('#statistikModalBody');
+    if (!body || !model) return;
+    const selected = (selectedKelas || []).filter((n) => (model.kelasList || []).includes(n));
+    state.statistikKind = 'kelas';
+    state.statistikKelas = selected;
+
+    const chips = (model.kelasList || []).map((name) => {
+      const on = selected.includes(name);
+      return `<button type="button" class="chip${on ? ' active' : ''}" data-statistik-kelas="${esc(name)}" aria-pressed="${on ? 'true' : 'false'}">${esc(name)}</button>`;
+    }).join('');
+
+    const snapLabels = (model.snapshot || []).map((r) => r.kelas);
+    const trenLabels = (model.semKeys || []).map((ke) => `S${ke}`);
+    const hasTren = (model.semKeys || []).length > 1;
+    const hasSnap = (model.snapshot || []).some((r) => r.y != null);
+
+    body.innerHTML = `
+      <section class="statistik-block">
+        <h3>Rata-rata nilai per kelas</h3>
+        <p class="muted">Perbandingan rata-rata rapor antar kelas (dari filter yang aktif).</p>
+        ${hasSnap
+          ? lineChartSvg(kelasSnapshotSeries(model), {
+            labels: snapLabels,
+            aria: 'Grafik rata-rata nilai per kelas',
+            height: 230,
+            svgHeight: 230,
+            width: Math.max(560, snapLabels.length * 48),
+          })
+          : '<div class="empty" style="padding:1.5rem 0.5rem">Tidak ada data rata-rata kelas.</div>'}
+      </section>
+      <section class="statistik-block">
+        <h3>Tren rata-rata per kelas</h3>
+        <p class="muted">Pilih kelas untuk melihat garis tren lintas semester.</p>
+        <div class="chip-row">${chips || '<span class="muted">Tidak ada kelas.</span>'}</div>
+        ${!hasTren
+          ? '<p class="muted">Perlu lebih dari satu semester pada filter untuk menampilkan tren.</p>'
+          : (selected.length
+            ? lineChartSvg(kelasTrenSeries(model, selected), { labels: trenLabels, aria: 'Grafik tren rata-rata per kelas', height: 230, svgHeight: 230 })
+            : '<div class="empty" style="padding:1.5rem 0.5rem">Pilih minimal satu kelas.</div>')}
+      </section>`;
+  }
+
+  function openStatistikKelas() {
+    const data = state.viewData;
+    if (!data || (state.mode !== 'per_semester' && state.mode !== 'semua_semester')) {
+      showStatus('Buka Rekap per semester atau Semua semester terlebih dahulu.', true);
+      return;
+    }
+    const model = buildKelasStatistikModel(data, state.mode);
+    if (!model.kelasList.length) {
+      showStatus('Tidak ada data kelas untuk statistik.', true);
+      return;
+    }
+    const modal = $('#statistikModal');
+    if (!modal) return;
+    const selected = (state.statistikKelas && state.statistikKelas.length)
+      ? state.statistikKelas.filter((n) => model.kelasList.includes(n))
+      : defaultStatistikKelas(model);
+    const title = $('#statistikModalTitle');
+    if (title) {
+      const filterKelas = data.filters?.kelas || '';
+      title.textContent = filterKelas
+        ? `Statistik rata-rata kelas — ${filterKelas}`
+        : 'Statistik rata-rata nilai per kelas';
+    }
+    renderStatistikKelasBody(model, selected);
+    modal.hidden = false;
+  }
+
+  function openStatistikNilai() {
+    if (state.mode === 'per_semester' || state.mode === 'semua_semester') {
+      openStatistikKelas();
+      return;
+    }
+    const data = state.viewData;
+    const siswa = data?.siswa;
+    if (!siswa || state.mode !== 'per_siswa') {
+      showStatus('Buka Per siswa, Rekap per semester, atau Semua semester untuk melihat statistik.', true);
+      return;
+    }
+    const modal = $('#statistikModal');
+    if (!modal) return;
+    const selected = (state.statistikMapels && state.statistikMapels.length)
+      ? state.statistikMapels
+      : defaultStatistikMapels(siswa.subject_trend);
+    const title = $('#statistikModalTitle');
+    if (title) title.textContent = `Statistik nilai — ${siswa.nama || ''}`;
+    renderStatistikSiswaBody(siswa, selected);
+    modal.hidden = false;
+  }
+
+  function kelasStatistikPanelHtml(data, mode) {
+    const model = buildKelasStatistikModel(data, mode);
+    if (!model.kelasList.length) return '';
+    const snapLabels = model.snapshot.map((r) => r.kelas);
+    const preview = lineChartSvg(kelasSnapshotSeries(model), {
+      labels: snapLabels,
+      aria: 'Pratinjau rata-rata per kelas',
+      height: 170,
+      svgHeight: 170,
+      width: Math.max(480, snapLabels.length * 44),
+    });
+    return `<section class="panel statistik-kelas-panel">
+      <div class="panel-head">
+        <div>
+          <h2 style="color:#0f5c45">Statistik rata-rata per kelas</h2>
+          <p>Grafik garis rata-rata nilai rapor antar kelas sesuai filter aktif.</p>
+        </div>
+        <div class="panel-actions">
+          <button type="button" class="btn primary" id="btnStatistikKelas" title="Buka statistik lengkap">Statistik</button>
+        </div>
+      </div>
+      ${preview}
+    </section>`;
+  }
+
   function perSemesterPanelHtml(g, kktpMap, sort, mode) {
     const subjects = g.subjects || [];
     const head = subjects.map((s) => sortHeader(mode, `score:${s}`, s, 'num')).join('');
@@ -802,14 +1161,15 @@
     const sort = currentSort('per_semester');
     const mode = 'per_semester';
     const groups = data.groups;
+    const statsPanel = kelasStatistikPanelHtml(data, mode);
 
     // Sedikit kelompok: render langsung. Banyak: bertahap agar UI tidak macet.
     if (groups.length <= 4) {
-      view.innerHTML = groups.map((g) => perSemesterPanelHtml(g, kktpMap, sort, mode)).join('');
+      view.innerHTML = statsPanel + groups.map((g) => perSemesterPanelHtml(g, kktpMap, sort, mode)).join('');
       return;
     }
 
-    view.innerHTML = '';
+    view.innerHTML = statsPanel;
     let idx = 0;
     const batch = 2;
     const paint = () => {
@@ -871,7 +1231,9 @@
       </tr>`;
     }).join('');
 
-    view.innerHTML = `<section class="panel">
+    const statsPanel = kelasStatistikPanelHtml(data, mode);
+
+    view.innerHTML = `${statsPanel}<section class="panel">
       <div class="panel-head">
         <div>
           <h2>Rata-rata semua semester (dibulatkan)</h2>
@@ -936,17 +1298,19 @@
     }
 
     const s = data.siswa;
+    const nextId = String(s.nisn || s.id || '');
+    if (state.statistikSiswaId && state.statistikSiswaId !== nextId) {
+      state.statistikMapels = null;
+    }
+    state.statistikSiswaId = nextId;
     const hb = s.hasil_belajar;
-    const chartVals = s.semesters.map((x) => x.rata_rata).filter((v) => v != null);
-    const max = Math.max(...chartVals, 1);
-    const min = Math.min(...chartVals, 0);
-    const span = Math.max(max - min, 1);
-
-    const bars = s.semesters.map((x) => {
-      const h = x.rata_rata == null ? 8 : 18 + ((x.rata_rata - min) / span) * 54;
-      return `<span style="height:${h}px" title="SEM ${x.semester_ke}: ${fmtRata(x.rata_rata)}"><i>${fmtRata(x.rata_rata)}</i></span>`;
-    }).join('');
-    const labels = s.semesters.map((x) => `<span>S${x.semester_ke}</span>`).join('');
+    const rataChart = lineChartSvg(rataRataSeries(s.semesters), {
+      labels: semesterChartLabels(s.semesters),
+      aria: 'Tren rata-rata per semester',
+      height: 160,
+      svgHeight: 160,
+      width: 420,
+    });
 
     const fmtCell = (v) => {
       if (v == null || Number.isNaN(Number(v))) return '';
@@ -1145,7 +1509,10 @@
     view.innerHTML = `
       <div class="student-hero panel">
         <div class="card-soft">
-          <h3>${esc(s.nama)}</h3>
+          <div class="student-hero-head">
+            <h3>${esc(s.nama)}</h3>
+            <button type="button" class="btn primary btn-sm" id="btnStatistikNilai" title="Grafik garis statistik nilai">Statistik</button>
+          </div>
           <dl class="kv">
             <dt>NISN / ID</dt><dd>${esc(s.nisn || s.id)}</dd>
             <dt>NIS</dt><dd>${esc(s.nis_list.join(', ') || '—')}</dd>
@@ -1157,9 +1524,11 @@
           </dl>
         </div>
         <div class="card-soft">
-          <strong>Tren rata-rata per semester</strong>
-          <div class="spark">${bars}</div>
-          <div class="spark-labels">${labels}</div>
+          <div class="student-hero-head">
+            <strong>Tren rata-rata per semester</strong>
+            <button type="button" class="btn ghost btn-sm" id="btnStatistikNilaiChart" title="Buka statistik nilai lengkap">Detail grafik</button>
+          </div>
+          ${rataChart}
         </div>
       </div>
       ${hasilHtml}
@@ -3190,6 +3559,37 @@
     });
   }
 
+  const statistikModal = $('#statistikModal');
+  if (statistikModal) {
+    statistikModal.addEventListener('click', (e) => {
+      if (e.target.closest('[data-statistik-close]')) {
+        closeStatistikModal();
+        return;
+      }
+      const mapelChip = e.target.closest('[data-statistik-mapel]');
+      if (mapelChip) {
+        const name = mapelChip.dataset.statistikMapel || '';
+        if (!name) return;
+        const siswa = state.viewData?.siswa;
+        if (!siswa) return;
+        const cur = new Set(state.statistikMapels || []);
+        if (cur.has(name)) cur.delete(name);
+        else cur.add(name);
+        renderStatistikSiswaBody(siswa, [...cur]);
+        return;
+      }
+      const kelasChip = e.target.closest('[data-statistik-kelas]');
+      if (!kelasChip) return;
+      const name = kelasChip.dataset.statistikKelas || '';
+      if (!name) return;
+      const model = buildKelasStatistikModel(state.viewData, state.mode);
+      const cur = new Set(state.statistikKelas || []);
+      if (cur.has(name)) cur.delete(name);
+      else cur.add(name);
+      renderStatistikKelasBody(model, [...cur]);
+    });
+  }
+
   const siswaModal = $('#siswaSearchModal');
   if (siswaModal) {
     siswaModal.addEventListener('click', (e) => {
@@ -3215,6 +3615,12 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    const statistik = $('#statistikModal');
+    if (statistik && !statistik.hidden) {
+      e.preventDefault();
+      closeStatistikModal();
+      return;
+    }
     const petunjuk = $('#petunjukModal');
     if (petunjuk && !petunjuk.hidden) {
       e.preventDefault();
@@ -3264,6 +3670,12 @@
   });
 
   view.addEventListener('click', (e) => {
+    if (e.target.closest('#btnStatistikNilai, #btnStatistikNilaiChart, #btnStatistikKelas')) {
+      e.preventDefault();
+      openStatistikNilai();
+      return;
+    }
+
     const previewBtn = e.target.closest('[data-preview-rekap]');
     if (previewBtn) {
       e.preventDefault();

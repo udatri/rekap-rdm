@@ -17,7 +17,7 @@ $csrf = Security::csrfToken();
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/style.css?v=20260911e" />
+  <link rel="stylesheet" href="assets/style.css?v=20261207b" />
 </head>
 <body>
   <div class="app">
@@ -114,6 +114,17 @@ $csrf = Security::csrfToken();
       </div>
     </div>
 
+    <div id="statistikModal" class="modal" hidden>
+      <div class="modal-backdrop" data-statistik-close></div>
+      <div class="modal-card modal-card-statistik" role="dialog" aria-modal="true" aria-labelledby="statistikModalTitle">
+        <div class="modal-head">
+          <h2 id="statistikModalTitle">Statistik nilai</h2>
+          <button type="button" class="btn ghost btn-sm" data-statistik-close aria-label="Tutup">✕</button>
+        </div>
+        <div id="statistikModalBody" class="statistik-body"></div>
+      </div>
+    </div>
+
     <div id="petunjukModal" class="modal" hidden>
       <div class="modal-backdrop" data-petunjuk-close></div>
       <div class="modal-card modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="petunjukTitle">
@@ -145,9 +156,9 @@ $csrf = Security::csrfToken();
             <h3>3. Menu utama</h3>
             <ul>
               <li><strong>KKTP</strong> — isi kriteria ketuntasan per tingkat (default 75). Interval predikat menyesuaikan otomatis.</li>
-              <li><strong>Rekap per semester</strong> — nilai mapel per kelas. Urutkan dengan tombol ↑↓ di judul kolom.</li>
-              <li><strong>Semua semester</strong> — ringkasan lintas semester (pilih tahun atau kelas dulu).</li>
-              <li><strong>Per siswa</strong> — detail satu siswa, termasuk preview hasil belajar &amp; cetak.</li>
+              <li><strong>Rekap per semester</strong> — nilai mapel per kelas. Urutkan dengan tombol ↑↓ di judul kolom. Panel <strong>Statistik</strong> menampilkan grafik garis rata-rata per kelas.</li>
+              <li><strong>Semua semester</strong> — ringkasan lintas semester (pilih tahun atau kelas dulu). Tombol <strong>Statistik kelas</strong> membandingkan rata-rata antar kelas.</li>
+              <li><strong>Per siswa</strong> — detail satu siswa, termasuk preview hasil belajar &amp; cetak. Tombol <strong>Statistik</strong> menampilkan grafik garis tren rata-rata dan mapel.</li>
               <li><strong>Ujian praktek / teori</strong> — buat sesi ujian, isi nilai, atau impor dari template Excel.</li>
               <li><strong>Nilai ijazah</strong> — gabungan rataan rapor + praktek + teori. Font nilai hitam; merah jika di bawah KKTP.</li>
             </ul>
@@ -183,6 +194,6 @@ $csrf = Security::csrfToken();
       <p>Sumber data: folder <code>semua/</code> · Filter: tahun ajaran, semester, kelas, ID siswa</p>
     </footer>
   </div>
-  <script src="assets/app.js?v=20260912a" defer></script>
+  <script src="assets/app.js?v=20261207b" defer></script>
 </body>
 </html>
