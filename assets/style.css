@@ -1450,6 +1450,13 @@ td.aksi .btn-sm {
   align-items: center;
 }
 
+.panel-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.55rem;
+}
+
 .stats {
   display: flex;
   flex-wrap: wrap;

@@ -17,7 +17,7 @@ $csrf = Security::csrfToken();
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/style.css?v=20261207b" />
+  <link rel="stylesheet" href="assets/style.css?v=20261217b" />
 </head>
 <body>
   <div class="app">
@@ -156,7 +156,7 @@ $csrf = Security::csrfToken();
             <h3>3. Menu utama</h3>
             <ul>
               <li><strong>KKTP</strong> — isi kriteria ketuntasan per tingkat (default 75). Interval predikat menyesuaikan otomatis.</li>
-              <li><strong>Rekap per semester</strong> — nilai mapel per kelas. Urutkan dengan tombol ↑↓ di judul kolom. Panel <strong>Statistik</strong> menampilkan grafik garis rata-rata per kelas.</li>
+              <li><strong>Rekap per semester</strong> — nilai mapel per kelas. Urutkan dengan tombol ↑↓ di judul kolom. Tombol <strong>Preview nilai &amp; rangking</strong> membuka lembar cetak nilai kelas beserta daftar peringkat. Tombol <strong>Preview pengambilan rapor</strong> membuka daftar tanda tangan orang tua/wali. Panel <strong>Statistik</strong> menampilkan grafik garis rata-rata per kelas.</li>
               <li><strong>Semua semester</strong> — ringkasan lintas semester (pilih tahun atau kelas dulu). Tombol <strong>Statistik kelas</strong> membandingkan rata-rata antar kelas.</li>
               <li><strong>Per siswa</strong> — detail satu siswa, termasuk preview hasil belajar &amp; cetak. Tombol <strong>Statistik</strong> menampilkan grafik garis tren rata-rata dan mapel.</li>
               <li><strong>Ujian praktek / teori</strong> — buat sesi ujian, isi nilai, atau impor dari template Excel.</li>
@@ -194,6 +194,6 @@ $csrf = Security::csrfToken();
       <p>Sumber data: folder <code>semua/</code> · Filter: tahun ajaran, semester, kelas, ID siswa</p>
     </footer>
   </div>
-  <script src="assets/app.js?v=20261207b" defer></script>
+  <script src="assets/app.js?v=20261217b" defer></script>
 </body>
 </html>

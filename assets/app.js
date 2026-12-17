@@ -1121,13 +1121,21 @@
       </tr>`;
     }).join('');
 
+    const previewAttrs = `data-tahun="${esc(g.tahun_ajaran)}" data-semester-ke="${esc(g.semester_ke)}" data-kelas="${esc(g.kelas)}"`;
     return `<section class="panel">
       <div class="panel-head">
         <div>
           <h2>SEM ${g.semester_ke} · ${esc(g.semester)}</h2>
           <p>Tahun ajaran ${esc(g.tahun_ajaran)} · Kelas ${esc(g.kelas)} · ${siswa.length} siswa</p>
         </div>
-        ${statsHtml(g.ringkasan)}
+        <div class="panel-side">
+          <div class="panel-actions">
+            <button type="button" class="btn primary btn-sm" data-preview-kelas data-print="0" ${previewAttrs}>Preview nilai &amp; rangking</button>
+            <button type="button" class="btn ghost btn-sm" data-preview-kelas data-print="1" ${previewAttrs}>Cetak / PDF</button>
+            <button type="button" class="btn ghost btn-sm" data-preview-rapor data-print="0" ${previewAttrs}>Preview pengambilan rapor</button>
+          </div>
+          ${statsHtml(g.ringkasan)}
+        </div>
       </div>
       <div class="table-wrap">
         <table>
@@ -1289,6 +1297,24 @@
     const qs = previewRekapQuery(s, filters);
     const url = `preview_rekap_siswa.php?${qs}${print ? '&print=1' : ''}`;
     window.open(url, '_blank', 'noopener');
+  }
+
+  function openPreviewKelas(meta, print = false) {
+    const p = new URLSearchParams();
+    if (meta.tahun) p.set('tahun_ajaran', meta.tahun);
+    if (meta.semesterKe) p.set('semester_ke', meta.semesterKe);
+    if (meta.kelas) p.set('kelas', meta.kelas);
+    if (print) p.set('print', '1');
+    window.open(`preview_rekap_kelas.php?${p.toString()}`, '_blank', 'noopener');
+  }
+
+  function openPreviewPengambilan(meta, print = false) {
+    const p = new URLSearchParams();
+    if (meta.tahun) p.set('tahun_ajaran', meta.tahun);
+    if (meta.semesterKe) p.set('semester_ke', meta.semesterKe);
+    if (meta.kelas) p.set('kelas', meta.kelas);
+    if (print) p.set('print', '1');
+    window.open(`preview_pengambilan_rapor.php?${p.toString()}`, '_blank', 'noopener');
   }
 
   function renderPerSiswa(data) {
@@ -3682,6 +3708,26 @@
       const id = previewBtn.dataset.siswaId || '';
       if (!id) return;
       openPreviewRekap({ id, nisn: id }, previewBtn.dataset.print === '1');
+      return;
+    }
+
+    const previewKelasBtn = e.target.closest('[data-preview-kelas], [data-preview-rapor]');
+    if (previewKelasBtn) {
+      e.preventDefault();
+      const kelas = previewKelasBtn.dataset.kelas || '';
+      const semesterKe = previewKelasBtn.dataset.semesterKe || '';
+      if (!kelas || !semesterKe) return;
+      const meta = {
+        tahun: previewKelasBtn.dataset.tahun || '',
+        semesterKe,
+        kelas,
+      };
+      const print = previewKelasBtn.dataset.print === '1';
+      if (previewKelasBtn.hasAttribute('data-preview-rapor')) {
+        openPreviewPengambilan(meta, print);
+      } else {
+        openPreviewKelas(meta, print);
+      }
       return;
     }
 
