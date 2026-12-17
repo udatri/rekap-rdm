@@ -62,12 +62,7 @@ try {
     $subjects = array_values($group['subjects'] ?? []);
     $siswa = $group['siswa'] ?? [];
     usort($siswa, static function ($a, $b) {
-        $ra = (int) ($a['rank'] ?? 9999);
-        $rb = (int) ($b['rank'] ?? 9999);
-        if ($ra === $rb) {
-            return strcasecmp((string) ($a['nama'] ?? ''), (string) ($b['nama'] ?? ''));
-        }
-        return $ra <=> $rb;
+        return strcasecmp((string) ($a['nama'] ?? ''), (string) ($b['nama'] ?? ''));
     });
 
     $sumSub = [];
@@ -180,11 +175,59 @@ try {
     }
     .sheet-rank {
       width: 210mm;
+      height: 297mm;
       max-width: calc(100% - 1.5rem);
-      min-height: 260mm;
-      padding: 14mm 14mm 16mm;
+      padding: 10mm;
       page: rank;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
+    .sheet-rank .kop {
+      gap: 2mm;
+      margin-bottom: 1mm;
+      padding-bottom: 1mm;
+      flex: 0 0 auto;
+    }
+    .sheet-rank .kop .logo { width: 12mm; height: 12mm; }
+    .sheet-rank .kop-dinas { font-size: 8pt; line-height: 1.05; }
+    .sheet-rank .kop-nama { font-size: 11pt; line-height: 1.05; }
+    .sheet-rank .kop-ket { font-size: 7.5pt; line-height: 1.05; }
+    .sheet-rank h1 {
+      margin: 0.4mm 0 1mm;
+      font-size: 12pt;
+      line-height: 1.1;
+      flex: 0 0 auto;
+    }
+    .sheet-rank .meta {
+      margin: 0 0 1.2mm;
+      font-size: 9pt;
+      flex: 0 0 auto;
+    }
+    .sheet-rank .meta td { padding: 0 0.3rem 0 0; line-height: 1.15; }
+    .sheet-rank table.rank {
+      margin: 0;
+      font-size: 8.5pt;
+      flex: 0 0 auto;
+    }
+    .sheet-rank table.rank th,
+    .sheet-rank table.rank td {
+      height: 5.5mm;
+      padding: 0 0.8mm;
+      font-size: 8.5pt;
+      line-height: 1;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .sheet-rank table.rank thead th { height: 6mm; }
+    .sheet-rank .rank-foot {
+      margin-top: auto;
+      flex: 0 0 auto;
+    }
+    .sheet-rank .note { margin: 1mm 0 0; }
+    .sheet-rank .ttd { margin-top: 1.5mm; }
+    .sheet-rank .ttd-space { height: 12mm; }
+    .sheet-rank .ttd-box { font-size: 10pt; }
     h1 {
       margin: 0.15rem 0 0.35rem;
       text-align: center;
@@ -192,7 +235,7 @@ try {
       letter-spacing: 0.04em;
       text-transform: uppercase;
     }
-    .sheet-rank h1 { font-size: 16pt; margin-bottom: 0.7rem; }
+    .sheet-rank h1 { font-size: 12pt; margin: 0.4mm 0 1mm; }
     .kop {
       display: flex;
       align-items: center;
@@ -204,7 +247,6 @@ try {
       text-align: center;
     }
     .kop .logo { width: 54px; height: 54px; object-fit: contain; flex-shrink: 0; }
-    .sheet-rank .kop .logo { width: 64px; height: 64px; }
     .kop-dinas { font-size: 9pt; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
     .kop-nama { font-size: 13pt; font-weight: 700; letter-spacing: 0.03em; }
     .kop-ket { font-size: 8.5pt; color: #444; }
@@ -274,16 +316,22 @@ try {
       }
       .sheet-leger { padding: 0; }
       .sheet-rank {
-        min-height: auto;
-        padding: 0;
+        width: 210mm;
+        height: 297mm;
+        max-width: none;
+        margin: 0;
+        padding: 10mm;
+        overflow: hidden;
         page-break-before: always;
         break-before: page;
+        page-break-after: auto;
+        break-after: auto;
       }
       table.leger thead { display: table-header-group; }
       table.leger tr, table.rank tr { break-inside: avoid; page-break-inside: avoid; }
       .kop-ket, .note, td.nama .nisn { color: #000 !important; }
       @page leger { size: A4 landscape; margin: 8mm; }
-      @page rank { size: A4 portrait; margin: 14mm; }
+      @page rank { size: A4 portrait; margin: 0; }
     }
   </style>
 </head>
@@ -335,20 +383,21 @@ try {
     <table class="leger">
       <thead>
         <tr>
-          <th class="num">Rank</th>
+          <th class="num">No</th>
           <th>Nama</th>
           <?php foreach ($subjects as $sub): ?>
             <th class="sub"><?= $esc((string) $sub) ?></th>
           <?php endforeach; ?>
           <th class="num">Jumlah</th>
           <th class="num">Rata</th>
+          <th class="num">Rank</th>
         </tr>
       </thead>
       <tbody>
         <?php foreach ($siswa as $i => $s): ?>
           <?php $scores = is_array($s['scores'] ?? null) ? $s['scores'] : []; ?>
           <tr>
-            <td class="num"><strong><?= $esc((string) (int) ($s['rank'] ?? ($i + 1))) ?></strong></td>
+            <td class="num"><?= $esc((string) ($i + 1)) ?></td>
             <td class="nama">
               <?= $esc((string) ($s['nama'] ?? '')) ?>
               <span class="nisn"><?= $esc((string) (($s['nisn'] ?? '') !== '' ? $s['nisn'] : ($s['nis'] ?? ''))) ?></span>
@@ -359,6 +408,7 @@ try {
             <?php endforeach; ?>
             <td class="num nilai"><strong><?= $esc($fmt0($s['jumlah'] ?? null)) ?></strong></td>
             <td class="num nilai<?= $scoreClass($s['rata_rata'] ?? null) ?>"><strong><?= $esc($fmt1($s['rata_rata'] ?? null)) ?></strong></td>
+            <td class="num"><strong><?= $esc((string) (int) ($s['rank'] ?? ($i + 1))) ?></strong></td>
           </tr>
         <?php endforeach; ?>
         <tr class="avg">
@@ -372,11 +422,12 @@ try {
           <?php endforeach; ?>
           <td class="num nilai"><?= $esc($fmt0($ringkasan['jumlah_avg'] ?? null)) ?></td>
           <td class="num nilai"><?= $esc($fmt1($ringkasan['rata_avg'] ?? null)) ?></td>
+          <td></td>
         </tr>
       </tbody>
     </table>
     <p class="note">
-      Urutan mengikuti peringkat kelas dari jumlah nilai (tertinggi ke terendah).
+      Urutan mengikuti abjad nama. Peringkat tetap dihitung dari jumlah nilai.
       <?php if ($kktpNilai !== null): ?>
         Angka merah = di bawah KKTP tingkat <?= $esc($tingkat) ?> (<?= $esc($fmt0($kktpNilai)) ?>).
       <?php endif; ?>
@@ -395,6 +446,18 @@ try {
     </div>
   </div>
 
+  <?php
+    $rankPages = array_chunk($siswa, 36);
+    if ($rankPages === []) {
+        $rankPages = [[]];
+    }
+    foreach ($rankPages as &$rankChunk) {
+        $rankChunk = array_pad($rankChunk, 36, null);
+    }
+    unset($rankChunk);
+    $nomorAwal = 0;
+  ?>
+  <?php foreach ($rankPages as $rankChunk): ?>
   <div class="sheet sheet-rank">
     <?php $kop(); ?>
     <h1>Daftar Rangking Kelas</h1>
@@ -415,44 +478,64 @@ try {
     <table class="rank">
       <thead>
         <tr>
-          <th class="num">Peringkat</th>
+          <th class="num">No</th>
           <th>NIS</th>
           <th>NISN</th>
           <th>Nama</th>
           <th class="num">JK</th>
           <th class="num">Jumlah</th>
           <th class="num">Rata-rata</th>
+          <th class="num">Peringkat</th>
         </tr>
       </thead>
       <tbody>
-        <?php foreach ($siswa as $i => $s): ?>
+        <?php foreach ($rankChunk as $i => $s): ?>
+          <?php $no = $nomorAwal + $i + 1; ?>
+          <?php if (!is_array($s)): ?>
+          <tr>
+            <td class="num"><?= $no ?></td>
+            <td class="num"></td>
+            <td class="num"></td>
+            <td class="nama"></td>
+            <td class="num"></td>
+            <td class="num"></td>
+            <td class="num"></td>
+            <td class="num"></td>
+          </tr>
+          <?php else: ?>
           <?php $rank = (int) ($s['rank'] ?? ($i + 1)); ?>
           <tr class="<?= $rank <= 3 ? 'top' : '' ?>">
-            <td class="num"><?= $esc((string) $rank) ?></td>
+            <td class="num"><?= $no ?></td>
             <td class="num"><?= $esc((string) ($s['nis'] ?? '')) ?></td>
             <td class="num"><?= $esc((string) ($s['nisn'] ?? '')) ?></td>
             <td class="nama"><?= $esc((string) ($s['nama'] ?? '')) ?></td>
             <td class="num"><?= $esc((string) ($s['jk'] ?? '')) ?></td>
             <td class="num"><?= $esc($fmt0($s['jumlah'] ?? null)) ?></td>
             <td class="num<?= $scoreClass($s['rata_rata'] ?? null) ?>"><?= $esc($fmt1($s['rata_rata'] ?? null)) ?></td>
+            <td class="num"><?= $esc((string) $rank) ?></td>
           </tr>
+          <?php endif; ?>
         <?php endforeach; ?>
+        <?php $nomorAwal += 36; ?>
       </tbody>
     </table>
-    <p class="note">Peringkat 1–3 ditebalkan. Peringkat dihitung dari jumlah nilai pada semester ini.</p>
-    <div class="ttd">
-      <div class="ttd-spacer"></div>
-      <div class="ttd-box">
-        <p><?= $esc((string) ($cetak['tempat_tanggal'] ?? '')) ?></p>
-        <p>Kepala Madrasah,</p>
-        <div class="ttd-space"></div>
-        <p><strong><?= $esc((string) (($cetak['kepala_nama'] ?? '') !== '' ? $cetak['kepala_nama'] : '……………………………')) ?></strong></p>
-        <?php if (($cetak['kepala_nip'] ?? '') !== ''): ?>
-          <p>NIP. <?= $esc((string) $cetak['kepala_nip']) ?></p>
-        <?php endif; ?>
+    <div class="rank-foot">
+      <p class="note">Peringkat 1–3 ditebalkan. Peringkat dihitung dari jumlah nilai pada semester ini.</p>
+      <div class="ttd">
+        <div class="ttd-spacer"></div>
+        <div class="ttd-box">
+          <p><?= $esc((string) ($cetak['tempat_tanggal'] ?? '')) ?></p>
+          <p>Kepala Madrasah,</p>
+          <div class="ttd-space"></div>
+          <p><strong><?= $esc((string) (($cetak['kepala_nama'] ?? '') !== '' ? $cetak['kepala_nama'] : '……………………………')) ?></strong></p>
+          <?php if (($cetak['kepala_nip'] ?? '') !== ''): ?>
+            <p>NIP. <?= $esc((string) $cetak['kepala_nip']) ?></p>
+          <?php endif; ?>
+        </div>
       </div>
     </div>
   </div>
+  <?php endforeach; ?>
 
   <?php if ($autoPrint): ?>
   <script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>
