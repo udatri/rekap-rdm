@@ -235,6 +235,10 @@ try {
       background: #f4f4f4;
     }
     table.leger td.num, table.rank td.num, table.leger th.num { text-align: center; }
+    table.leger td.nilai {
+      font-size: 1.3em;
+      line-height: 1;
+    }
     table.leger td.nama { text-align: left; white-space: nowrap; }
     table.leger td.nama .nisn { display: block; font-size: 0.85em; color: #444; font-weight: 400; }
     table.leger thead th.sub {
@@ -351,10 +355,10 @@ try {
             </td>
             <?php foreach ($subjects as $sub): ?>
               <?php $v = $scores[$sub] ?? null; ?>
-              <td class="num<?= $scoreClass($v) ?>"><?= $esc($fmt0($v)) ?></td>
+              <td class="num nilai<?= $scoreClass($v) ?>"><?= $esc($fmt0($v)) ?></td>
             <?php endforeach; ?>
-            <td class="num"><strong><?= $esc($fmt0($s['jumlah'] ?? null)) ?></strong></td>
-            <td class="num<?= $scoreClass($s['rata_rata'] ?? null) ?>"><strong><?= $esc($fmt1($s['rata_rata'] ?? null)) ?></strong></td>
+            <td class="num nilai"><strong><?= $esc($fmt0($s['jumlah'] ?? null)) ?></strong></td>
+            <td class="num nilai<?= $scoreClass($s['rata_rata'] ?? null) ?>"><strong><?= $esc($fmt1($s['rata_rata'] ?? null)) ?></strong></td>
           </tr>
         <?php endforeach; ?>
         <tr class="avg">
@@ -364,10 +368,10 @@ try {
             <?php
               $avg = isset($nSub[$sub]) && $nSub[$sub] > 0 ? $sumSub[$sub] / $nSub[$sub] : null;
             ?>
-            <td class="num<?= $scoreClass($avg) ?>"><?= $esc($fmt0($avg)) ?></td>
+            <td class="num nilai<?= $scoreClass($avg) ?>"><?= $esc($fmt0($avg)) ?></td>
           <?php endforeach; ?>
-          <td class="num"><?= $esc($fmt0($ringkasan['jumlah_avg'] ?? null)) ?></td>
-          <td class="num"><?= $esc($fmt1($ringkasan['rata_avg'] ?? null)) ?></td>
+          <td class="num nilai"><?= $esc($fmt0($ringkasan['jumlah_avg'] ?? null)) ?></td>
+          <td class="num nilai"><?= $esc($fmt1($ringkasan['rata_avg'] ?? null)) ?></td>
         </tr>
       </tbody>
     </table>
