@@ -334,7 +334,7 @@ try {
       @page rank { size: A4 portrait; margin: 0; }
     }
   </style>
-  <meta name="theme-color" content="#3b4fe0">
+  <meta name="theme-color" content="#7a4a2a">
   <link rel="stylesheet" href="assets/preview.css?v=<?= filemtime(__DIR__ . '/assets/preview.css') ?>" media="screen">
 </head>
 <body>

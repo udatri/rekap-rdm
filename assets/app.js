@@ -386,9 +386,9 @@
       .filter((t) => !quick.has(t.dataset.mode))
       .map((t) => item(`data-go="${esc(t.dataset.mode)}"`, svgOf(t), t.textContent.trim(), t.dataset.tone, t.dataset.mode === state.mode));
     const refresh = $('#btnRefresh');
-    if (!refresh.hidden) items.push(item('data-proxy="btnRefresh"', svgOf(refresh), 'Sinkronkan Excel', '#3b4fe0'));
+    if (!refresh.hidden) items.push(item('data-proxy="btnRefresh"', svgOf(refresh), 'Sinkronkan Excel', '#7a4a2a'));
     const help = $('#btnPetunjuk');
-    items.push(item('data-proxy="btnPetunjuk"', svgOf(help), 'Petunjuk', '#64748b'));
+    items.push(item('data-proxy="btnPetunjuk"', svgOf(help), 'Petunjuk', '#7a6455'));
     items.push(item('data-logout', svgOf($('#logoutForm')), 'Keluar', '#e5484d'));
     const nama = state.user?.nama || state.user?.username || '—';
     $('#menuBody').innerHTML = `
@@ -921,10 +921,10 @@
       });
     });
     return `<div class="kpis">
-      ${kpi('siswa', 'Siswa', fmt(ids.size, 0), `${fmt(cnt, 0)} data rapor`, '#3b4fe0')}
-      ${kpi('kelas', 'Kelas', fmt(kelas.size, 0), `${fmt(sems.size, 0)} semester`, '#0ea5e9')}
-      ${kpi('target', 'Rata-rata nilai', cnt ? fmtRata(sum / cnt) : '—', best ? `Tertinggi ${fmtRata(best.v)}` : 'Belum ada nilai', '#0f9f6e')}
-      ${kpi('star', 'Tuntas KKTP', scored ? `${fmt((passed / scored) * 100, 1)}%` : '—', 'dari seluruh nilai mapel', '#7c3aed')}
+      ${kpi('siswa', 'Siswa', fmt(ids.size, 0), `${fmt(cnt, 0)} data rapor`, '#7a4a2a')}
+      ${kpi('kelas', 'Kelas', fmt(kelas.size, 0), `${fmt(sems.size, 0)} semester`, '#b0763a')}
+      ${kpi('target', 'Rata-rata nilai', cnt ? fmtRata(sum / cnt) : '—', best ? `Tertinggi ${fmtRata(best.v)}` : 'Belum ada nilai', '#5f7d3a')}
+      ${kpi('star', 'Tuntas KKTP', scored ? `${fmt((passed / scored) * 100, 1)}%` : '—', 'dari seluruh nilai mapel', '#a8502e')}
     </div>`;
   }
 
@@ -939,7 +939,7 @@
     </section>`;
   }
 
-  const CHART_COLORS = ['#3b4fe0', '#0f9f6e', '#e59a0b', '#e5484d', '#0ea5e9', '#d946ef', '#64748b', '#14b8a6'];
+  const CHART_COLORS = ['#8b5530', '#2f8a7e', '#d19a12', '#4f6d9a', '#c8453c', '#8e5a9a', '#6f8f2e', '#7a6a5c'];
   let chartUid = 0;
 
   /** @param {{label:string,color?:string,points:({x:string,y:?number}|null)[]}[]} series */
@@ -1052,7 +1052,7 @@
   function rataRataSeries(semesters) {
     return [{
       label: 'Rata-rata',
-      color: '#3b4fe0',
+      color: '#7a4a2a',
       points: (semesters || []).map((x) => ({
         x: `SEM ${x.semester_ke}`,
         y: x.rata_rata == null || Number.isNaN(Number(x.rata_rata)) ? null : Number(x.rata_rata),
@@ -1165,7 +1165,7 @@
   function kelasSnapshotSeries(model) {
     return [{
       label: 'Rata-rata kelas',
-      color: '#3b4fe0',
+      color: '#7a4a2a',
       points: (model.snapshot || []).map((row) => ({
         x: row.kelas,
         y: row.y,
@@ -1471,10 +1471,10 @@
 
     const rk = data.ringkasan || {};
     const kpis = `<div class="kpis">
-      ${kpi('siswa', 'Siswa', fmt(rk.jumlah_siswa ?? data.total_siswa, 0), `${semKeys.length} semester`, '#3b4fe0')}
-      ${kpi('target', 'Rata-rata nilai', fmtRata(rk.rata_avg), `Terendah ${fmtRata(rk.rata_min)}`, '#0f9f6e')}
-      ${kpi('star', 'Rata-rata tertinggi', fmtRata(rk.rata_max), 'lintas semester', '#7c3aed')}
-      ${kpi('chart', 'Rata-rata jumlah', fmt(rk.jumlah_avg, 0), 'total nilai per siswa', '#0ea5e9')}
+      ${kpi('siswa', 'Siswa', fmt(rk.jumlah_siswa ?? data.total_siswa, 0), `${semKeys.length} semester`, '#7a4a2a')}
+      ${kpi('target', 'Rata-rata nilai', fmtRata(rk.rata_avg), `Terendah ${fmtRata(rk.rata_min)}`, '#5f7d3a')}
+      ${kpi('star', 'Rata-rata tertinggi', fmtRata(rk.rata_max), 'lintas semester', '#a8502e')}
+      ${kpi('chart', 'Rata-rata jumlah', fmt(rk.jumlah_avg, 0), 'total nilai per siswa', '#b0763a')}
     </div>`;
     const top = topSiswaHtml(siswa.map((st) => ({ id: st.id, nama: st.nama, v: st.rata_rata_semua, sub: st.kelas || '' })));
     const statsPanel = `${kpis}<div class="overview">${kelasStatistikPanelHtml(data, mode)}${top}</div>`;
