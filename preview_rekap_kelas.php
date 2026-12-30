@@ -334,6 +334,8 @@ try {
       @page rank { size: A4 portrait; margin: 0; }
     }
   </style>
+  <meta name="theme-color" content="#3b4fe0">
+  <link rel="stylesheet" href="assets/preview.css?v=<?= filemtime(__DIR__ . '/assets/preview.css') ?>" media="screen">
 </head>
 <body>
   <div class="toolbar">
@@ -540,5 +542,6 @@ try {
   <?php if ($autoPrint): ?>
   <script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>
   <?php endif; ?>
+<script src="assets/preview.js?v=<?= filemtime(__DIR__ . '/assets/preview.js') ?>"></script>
 </body>
 </html>

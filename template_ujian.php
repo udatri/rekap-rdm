@@ -306,8 +306,10 @@ function fmtVal($v): string
       }
     }
   </style>
+  <meta name="theme-color" content="#3b4fe0">
+  <link rel="stylesheet" href="assets/preview.css?v=<?= filemtime(__DIR__ . '/assets/preview.css') ?>" media="screen">
 </head>
-<body>
+<body class="pv-ujian">
   <div class="toolbar">
     <button type="button" class="primary" onclick="window.print()">Cetak / PDF</button>
   </div>

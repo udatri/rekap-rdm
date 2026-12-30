@@ -1,0 +1,28 @@
+/* Tema layar untuk halaman preview. Dimuat dengan media="screen" agar hasil cetak tetap sama. */
+body { background: #e7eaf2; }
+body .toolbar {
+  position: sticky; top: 0; left: 0; z-index: 10; width: auto; margin: 0; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 10px 16px; background: #fff; color: #14213d; border-bottom: 1px solid #e6e9f2; box-shadow: 0 4px 16px rgba(20, 33, 61, .06);
+}
+body .toolbar a, body .toolbar button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 15px; border-radius: 11px;
+  border: 1px solid #e6e9f2; background: #fff; color: #14213d; font: 600 14px/1.2 "Inter", "Segoe UI", Roboto, system-ui, sans-serif;
+}
+body .toolbar a:hover, body .toolbar button:hover { background: #f8f9fc; border-color: #c5cbdc; }
+body .toolbar button.primary { background: linear-gradient(135deg, #3b4fe0, #7c4dff); border-color: transparent; color: #fff; box-shadow: 0 6px 16px rgba(79, 70, 229, .28); }
+body .toolbar button.primary:hover { background: linear-gradient(135deg, #3346cc, #6d42ee); }
+body .toolbar .hint { color: #64708a; font: 13px/1.4 "Inter", "Segoe UI", Roboto, system-ui, sans-serif; }
+body .sheet, body .sheet-peringkat { box-shadow: 0 6px 24px rgba(20, 33, 61, .12); }
+body.pv-fit .sheet, body.pv-fit .sheet-peringkat { max-width: none; zoom: var(--pv-zoom, 1); }
+body.pv-ujian .sheet { margin-top: 16px; }
+body.pv-ujian .hero { background: linear-gradient(120deg, #2f43d0 0%, #5b4ff0 55%, #9b4dff 100%); }
+body.pv-ujian { --ink: #14213d; --muted: #64708a; --line: #e6e9f2; --warna: #3b4fe0; --warna-soft: #eef0ff; }
+@media (max-width: 900px) {
+  body .toolbar { padding: 8px 10px; }
+  body .toolbar .hint { flex: 1 1 100%; font-size: 12px; }
+  body .toolbar a, body .toolbar button { flex: 1 1 0; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+  body.pv-ujian .body { overflow-x: auto; padding: 14px; }
+  body.pv-ujian .hero h1 { font-size: 1.4rem; }
+  body.pv-ujian .meta { grid-template-columns: 1fr; }
+  body.pv-ujian table.grid { min-width: 640px; }
+}

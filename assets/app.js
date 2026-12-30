@@ -289,6 +289,8 @@
       const nameEl = $('#userChipName');
       const roleEl = $('#userChipRole');
       if (nameEl) nameEl.textContent = state.user.nama || state.user.username || '—';
+      const ava = $('#acctBtn');
+      if (ava) ava.textContent = initials(state.user.nama || state.user.username);
       if (roleEl) {
         const sid = state.user.sekolah_id ? ` · ${state.user.sekolah_id}` : '';
         roleEl.textContent = (state.user.role_label || state.user.role || '—') + sid;
@@ -301,6 +303,10 @@
       if (!ok && tab.classList.contains('active')) {
         tab.classList.remove('active');
       }
+    });
+
+    document.querySelectorAll('[data-cap-proxy]').forEach((el) => {
+      el.hidden = !can(el.dataset.capProxy);
     });
 
     const sw = $('#sekolahSwitchWrap');
@@ -320,7 +326,102 @@
         first.setAttribute('aria-selected', 'true');
       }
     }
+    syncShell();
   }
+
+  /* ---------- Kerangka tampilan: sidebar, navigasi bawah, menu akun ---------- */
+  function initials(name) {
+    const parts = String(name || '?').trim().split(/\s+/).filter(Boolean);
+    return ((parts[0]?.[0] || '?') + (parts[1]?.[0] || '')).toUpperCase();
+  }
+
+  function syncShell() {
+    const tab = document.querySelector(`.tab[data-mode="${state.mode}"]`);
+    const isHome = state.mode === 'per_semester';
+    $('#pageHead').className = isHome ? 'hero' : 'page-head';
+    $('#heroActions').hidden = !isHome;
+    if (tab) {
+      $('#pageTitle').textContent = tab.textContent.trim();
+      $('#pageDesc').textContent = tab.dataset.desc || '';
+    }
+    let inBottom = false;
+    document.querySelectorAll('#bottomNav [data-go]').forEach((b) => {
+      const on = b.dataset.go === state.mode;
+      if (on) inBottom = true;
+      b.classList.toggle('active', on);
+      if (on) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    $('#moreBtn').classList.toggle('active', !inBottom);
+  }
+
+  function syncFilterSummary() {
+    const f = currentFilters();
+    const parts = [];
+    if (f.tahun_ajaran) parts.push(f.tahun_ajaran);
+    if (f.kelas) parts.push($('#fKelas').selectedOptions[0]?.textContent || f.kelas);
+    if (f.semester_ke) parts.push(f.semester_ke.split(',').map((k) => `S${k}`).join(', '));
+    if (f.ujian_kolom) parts.push(f.ujian_kolom.split(',').map((k) => (k === 'praktek' ? 'Praktek' : 'Teori')).join(', '));
+    if (f.id) parts.push(($('#fSiswa').selectedOptions[0]?.textContent || f.id).split(' · ')[0]);
+    $('#filterSummary').textContent = parts.length ? parts.join(' · ') : 'Semua data';
+    $('#filterPanel').classList.toggle('has-filter', parts.length > 0);
+  }
+
+  function setFilterOpen(open) {
+    $('#filterPanel').classList.toggle('open', open);
+    $('#filterToggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function setAcctOpen(open) {
+    $('#acctMenu').hidden = !open;
+    $('#acctBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function openMenuSheet() {
+    const item = (attrs, iconHtml, label, tone, on = false) =>
+      `<button type="button" class="sheet-i${on ? ' on' : ''}" ${attrs} style="--tone:${esc(tone)}"><span>${iconHtml}</span>${esc(label)}</button>`;
+    const svgOf = (el) => el.querySelector('svg')?.outerHTML || '';
+    const quick = new Set([...document.querySelectorAll('#bottomNav [data-go]')].map((b) => b.dataset.go));
+    const items = [...document.querySelectorAll('.tab[data-mode]:not([hidden])')]
+      .filter((t) => !quick.has(t.dataset.mode))
+      .map((t) => item(`data-go="${esc(t.dataset.mode)}"`, svgOf(t), t.textContent.trim(), t.dataset.tone, t.dataset.mode === state.mode));
+    const refresh = $('#btnRefresh');
+    if (!refresh.hidden) items.push(item('data-proxy="btnRefresh"', svgOf(refresh), 'Sinkronkan Excel', '#3b4fe0'));
+    const help = $('#btnPetunjuk');
+    items.push(item('data-proxy="btnPetunjuk"', svgOf(help), 'Petunjuk', '#64748b'));
+    items.push(item('data-logout', svgOf($('#logoutForm')), 'Keluar', '#e5484d'));
+    const nama = state.user?.nama || state.user?.username || '—';
+    $('#menuBody').innerHTML = `
+      <div class="profile"><span class="ava lg">${esc(initials(nama))}</span>
+        <div><h3>${esc(nama)}</h3><span class="badge">${esc($('#userChipRole').textContent)}</span></div></div>
+      <div class="sheet-grid">${items.join('')}</div>
+      <p class="muted">${esc($('#madrasahName').textContent)}${$('#importMeta').textContent ? ` · ${esc($('#importMeta').textContent)}` : ''}</p>`;
+    $('#menuModal').hidden = false;
+  }
+
+  $('#filterToggle').addEventListener('click', () => setFilterOpen(!$('#filterPanel').classList.contains('open')));
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    if (t.closest('#acctBtn')) {
+      setAcctOpen($('#acctMenu').hidden);
+      return;
+    }
+    if (!t.closest('#acctMenu') || t.closest('#acctMenu button')) setAcctOpen(false);
+    const closeMenu = () => { $('#menuModal').hidden = true; };
+    if (t.closest('#moreBtn')) { openMenuSheet(); return; }
+    if (t.closest('[data-menu-close]')) { closeMenu(); return; }
+    const go = t.closest('[data-go]');
+    if (go) { closeMenu(); setMode(go.dataset.go); return; }
+    const proxy = t.closest('[data-proxy]');
+    if (proxy) { closeMenu(); document.getElementById(proxy.dataset.proxy)?.click(); return; }
+    if (t.closest('[data-logout]')) { $('#logoutForm').requestSubmit(); return; }
+    if (t.closest('[data-hero-stat]')) openStatistikKelas();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    $('#menuModal').hidden = true;
+    setAcctOpen(false);
+  });
 
   function qs(params) {
     const p = new URLSearchParams();
@@ -556,6 +657,7 @@
     statusEl.hidden = false;
     statusEl.textContent = msg;
     statusEl.classList.toggle('error', isError);
+    statusEl.classList.toggle('busy', !isError && /…$/.test(String(msg).trim()));
   }
 
   function fmt(n, digits = 2) {
@@ -689,6 +791,8 @@
       ? `Data: ${data.source || 'semua/'} · ${new Date(data.imported_at).toLocaleString('id-ID')}`
       : '';
 
+    const nSiswa = (data.students || []).length;
+    $('#sideCount').innerHTML = `<b>${fmt(nSiswa, 0)}</b>siswa dari ${fmt((data.kelas || []).length, 0)} kelas`;
     fillSelect($('#fTahun'), data.tahun_ajaran, 'Semua', (v) => ({ value: v, label: v }));
     fillSemesterChecks('fSemesterChecks', data.semester_ke || []);
     fillKelasSelect(data.kelas || []);
@@ -698,6 +802,14 @@
   function applySekolahBranding(aktif, list = []) {
     const nama = aktif?.nama || 'MAN 4 Sleman';
     $('#madrasahName').textContent = nama;
+    $('#madrasahName').title = nama;
+    $('#pageEyebrow').textContent = `Rekap Nilai RDM · ${nama}`;
+    const mLogo = $('#mobileLogo');
+    if (mLogo) {
+      if (!mLogo.dataset.icon) mLogo.dataset.icon = mLogo.innerHTML;
+      mLogo.classList.toggle('has-img', !!aktif?.logo_url);
+      mLogo.innerHTML = aktif?.logo_url ? `<img src="${esc(aktif.logo_url)}" alt="" />` : mLogo.dataset.icon;
+    }
     document.title = `Rekap RDM — ${nama}`;
 
     const logo = $('#sekolahLogo');
@@ -747,15 +859,105 @@
       </div>`;
   }
 
-  const CHART_COLORS = ['#0f5c45', '#c9a227', '#1d4ed8', '#b45309', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f'];
+  const ICONS = {
+    siswa: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
+    kelas: '<path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M10 21v-5h4v5"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+    chart: '<path d="M3 17l5-6 4 3 8-9"/><path d="M15 5h5v5"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    print: '<path d="M7 8V3h10v5M7 17H4v-9h16v9h-3"/><path d="M7 14h10v7H7z"/>',
+    doc: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 13h6M9 17h4"/>',
+    download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  };
+  const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+
+  function kpi(ic, label, value, sub, tone) {
+    return `<div class="kpi"><span class="kpi-ico" style="--tone:${tone}">${icon(ic)}</span>
+      <div><div class="kpi-lbl">${esc(label)}</div><div class="kpi-val">${esc(value)}</div><div class="kpi-sub">${esc(sub)}</div></div></div>`;
+  }
+
+  function rankPill(rank) {
+    const n = Number(rank);
+    const top = n >= 1 && n <= 3 ? ` top${n}` : '';
+    return `<span class="rank-pill${top}">${rank == null ? '—' : esc(fmt(n, 0))}</span>`;
+  }
+
+  const isNum = (v) => v != null && v !== '' && Number.isFinite(Number(v));
+
+  /** Kartu ringkasan di atas daftar rekap per semester. */
+  function overviewPerSemester(groups, kktpMap) {
+    const ids = new Set();
+    const kelas = new Set();
+    const sems = new Set();
+    let sum = 0;
+    let cnt = 0;
+    let best = null;
+    let scored = 0;
+    let passed = 0;
+    groups.forEach((g) => {
+      kelas.add(g.kelas);
+      sems.add(g.semester_ke);
+      const key = String(g.kelas || '').toUpperCase();
+      const tingkat = Object.prototype.hasOwnProperty.call(kktpMap, key) ? key : parseTingkatKelas(g.kelas);
+      const thr = tingkat != null ? kktpMap[tingkat] : null;
+      (g.siswa || []).forEach((st) => {
+        ids.add(String(st.id || st.nisn || st.nama));
+        if (isNum(st.rata_rata)) {
+          const v = Number(st.rata_rata);
+          sum += v;
+          cnt += 1;
+          if (!best || v > best.v) best = { v, nama: st.nama };
+        }
+        if (thr != null) {
+          (g.subjects || []).forEach((sub) => {
+            const v = st.scores?.[sub];
+            if (!isNum(v)) return;
+            scored += 1;
+            if (Math.round(Number(v)) >= thr) passed += 1;
+          });
+        }
+      });
+    });
+    return `<div class="kpis">
+      ${kpi('siswa', 'Siswa', fmt(ids.size, 0), `${fmt(cnt, 0)} data rapor`, '#3b4fe0')}
+      ${kpi('kelas', 'Kelas', fmt(kelas.size, 0), `${fmt(sems.size, 0)} semester`, '#0ea5e9')}
+      ${kpi('target', 'Rata-rata nilai', cnt ? fmtRata(sum / cnt) : '—', best ? `Tertinggi ${fmtRata(best.v)}` : 'Belum ada nilai', '#0f9f6e')}
+      ${kpi('star', 'Tuntas KKTP', scored ? `${fmt((passed / scored) * 100, 1)}%` : '—', 'dari seluruh nilai mapel', '#7c3aed')}
+    </div>`;
+  }
+
+  function topSiswaHtml(rows) {
+    const top = rows.filter((x) => isNum(x.v)).sort((a, b) => b.v - a.v).slice(0, 5);
+    if (!top.length) return '';
+    return `<section class="panel top-panel">
+      <div class="panel-head"><div><h2>Siswa teratas</h2><p>Rata-rata tertinggi sesuai filter aktif.</p></div></div>
+      <ul class="top-list">${top.map((x, i) => `<li>${rankPill(i + 1)}
+        <div class="grow"><button type="button" class="linkish" data-open-siswa="${esc(x.id)}">${esc(x.nama)}</button><span class="muted">${esc(x.sub)}</span></div>
+        <b>${fmtRata(x.v)}</b></li>`).join('')}</ul>
+    </section>`;
+  }
+
+  const CHART_COLORS = ['#3b4fe0', '#0f9f6e', '#e59a0b', '#e5484d', '#0ea5e9', '#d946ef', '#64748b', '#14b8a6'];
+  let chartUid = 0;
 
   /** @param {{label:string,color?:string,points:({x:string,y:?number}|null)[]}[]} series */
   function lineChartSvg(series, opts = {}) {
-    const W = opts.width || 560;
-    const H = opts.height || 220;
-    const pad = { t: 18, r: 14, b: 34, l: 36 };
+    const mobile = window.matchMedia('(max-width: 640px)').matches;
     const labels = opts.labels || [];
     const n = Math.max(labels.length, ...series.map((s) => (s.points || []).length), 1);
+    const maxLen = Math.max(...labels.map((l) => String(l).length), 1);
+    const avail = Math.max(260, (view.clientWidth || 800) - 44);
+    const baseW = opts.fit === 'modal'
+      ? Math.min(740, window.innerWidth - (mobile ? 56 : 80))
+      : (opts.fit === 'wide' ? (window.innerWidth > 1200 ? avail * 0.64 : avail) : (opts.width || 560));
+    const fitW = Math.min(baseW, window.innerWidth - 60);
+    const W = Math.round(mobile ? (n * 15 + 56 > fitW ? n * 18 + 56 : fitW) : Math.max(baseW, n * 22 + 50));
+    const rotate = n > 1 && (W - 56) / (n - 1) < Math.min(maxLen, 14) * 6.5 + 8;
+    const bottom = rotate ? Math.min(80, Math.min(maxLen, 14) * 4.6 + 18) : 32;
+    const H = (opts.height || 220) + (rotate ? bottom - 32 : 0);
+    const pad = { t: 16, r: 18, b: bottom, l: rotate ? 40 : 36 };
     const vals = series.flatMap((s) => (s.points || []).map((p) => (p && p.y != null && !Number.isNaN(Number(p.y)) ? Number(p.y) : null)).filter((v) => v != null));
     let yMin = opts.yMin != null ? opts.yMin : (vals.length ? Math.min(...vals) : 0);
     let yMax = opts.yMax != null ? opts.yMax : (vals.length ? Math.max(...vals) : 100);
@@ -767,40 +969,61 @@
     }
     const innerW = W - pad.l - pad.r;
     const innerH = H - pad.t - pad.b;
-    const xAt = (i) => pad.l + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW);
+    const inset = n > 1 && n <= 8 ? 10 : 4;
+    const xAt = (i) => pad.l + (n <= 1 ? innerW / 2 : inset + (i / (n - 1)) * (innerW - inset * 2));
     const yAt = (v) => pad.t + innerH - ((Number(v) - yMin) / (yMax - yMin)) * innerH;
 
     const grid = [];
-    const ticks = 4;
+    const ticks = Math.min(4, Math.max(1, Math.round(yMax - yMin)));
     for (let i = 0; i <= ticks; i++) {
       const v = yMin + ((yMax - yMin) * i) / ticks;
       const y = yAt(v);
       grid.push(`<line class="chart-grid" x1="${pad.l}" y1="${y.toFixed(1)}" x2="${(W - pad.r).toFixed(1)}" y2="${y.toFixed(1)}" />`);
-      grid.push(`<text class="chart-axis" x="${pad.l - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end">${esc(String(Math.round(v)))}</text>`);
+      grid.push(`<text class="chart-axis" x="${pad.l - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end">${esc(String(Math.round(v)))}</text>`);
     }
 
+    const every = rotate && n > 1 ? Math.ceil(19 / (innerW / (n - 1))) : 1;
     const xLabels = labels.map((lab, i) => {
-      const x = xAt(i);
-      return `<text class="chart-axis" x="${x.toFixed(1)}" y="${(H - 10).toFixed(1)}" text-anchor="middle">${esc(String(lab))}</text>`;
+      if (i % every) return '';
+      const x = xAt(i).toFixed(1);
+      const y = (pad.t + innerH + (rotate ? 14 : 20)).toFixed(1);
+      const text = String(lab).length > 14 ? `${String(lab).slice(0, 13)}…` : String(lab);
+      return rotate
+        ? `<text class="chart-axis" x="${x}" y="${y}" text-anchor="end" transform="rotate(-40 ${x} ${y})">${esc(text)}</text>`
+        : `<text class="chart-axis" x="${x}" y="${y}" text-anchor="middle">${esc(text)}</text>`;
     }).join('');
 
+    const uid = `lc${++chartUid}`;
     const paths = series.map((s, si) => {
       const color = s.color || CHART_COLORS[si % CHART_COLORS.length];
       const pts = [];
       const dots = [];
       (s.points || []).forEach((p, i) => {
         if (!p || p.y == null || Number.isNaN(Number(p.y))) return;
-        const x = xAt(i);
-        const y = yAt(p.y);
-        pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+        const x = Number(xAt(i).toFixed(1));
+        const y = Number(yAt(p.y).toFixed(1));
+        pts.push([x, y]);
         const tip = `${s.label}: ${fmtRata(p.y)}${p.x ? ` · ${p.x}` : ''}`;
-        dots.push(`<circle class="chart-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${color}"><title>${esc(tip)}</title></circle>`);
+        dots.push(`<circle class="chart-dot" cx="${x}" cy="${y}" r="${n > 20 ? 3 : 4}" fill="#fff" stroke="${color}"><title>${esc(tip)}</title></circle>`);
       });
       if (pts.length < 1) return '';
-      const line = pts.length === 1
-        ? ''
-        : `<polyline class="chart-line" fill="none" stroke="${color}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="${pts.join(' ')}" />`;
-      return `${line}${dots.join('')}`;
+      let d = `M${pts[0][0]},${pts[0][1]}`;
+      for (let i = 1; i < pts.length; i++) {
+        const [x0, y0] = pts[i - 1];
+        const [x1, y1] = pts[i];
+        const cx = ((x0 + x1) / 2).toFixed(1);
+        d += `C${cx},${y0} ${cx},${y1} ${x1},${y1}`;
+      }
+      let out = '';
+      if (pts.length > 1) {
+        if (series.length === 1) {
+          const base = (pad.t + innerH).toFixed(1);
+          out += `<defs><linearGradient id="${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".24"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>`;
+          out += `<path d="${d}L${pts[pts.length - 1][0]},${base}L${pts[0][0]},${base}Z" fill="url(#${uid})" />`;
+        }
+        out += `<path class="chart-line" fill="none" stroke="${color}" stroke-width="${series.length === 1 ? 3 : 2.2}" stroke-linejoin="round" stroke-linecap="round" d="${d}" />`;
+      }
+      return `${out}${dots.join('')}`;
     }).join('');
 
     const legend = series.filter((s) => (s.points || []).some((p) => p && p.y != null)).map((s, si) => {
@@ -808,13 +1031,16 @@
       return `<span class="chart-legend-item"><i style="background:${color}"></i>${esc(s.label)}</span>`;
     }).join('');
 
+    const minW = mobile && W > fitW ? ` style="min-width:${W}px"` : '';
     return `
       <div class="line-chart">
-        <svg viewBox="0 0 ${W} ${H}" width="100%" height="${opts.svgHeight || 220}" role="img" aria-label="${esc(opts.aria || 'Grafik garis nilai')}">
+        <div class="line-chart-scroll">
+        <svg viewBox="0 0 ${W} ${H}" width="100%"${minW} role="img" aria-label="${esc(opts.aria || 'Grafik garis nilai')}">
           ${grid.join('')}
           ${xLabels}
           ${paths}
         </svg>
+        </div>
         ${legend ? `<div class="chart-legend">${legend}</div>` : ''}
       </div>`;
   }
@@ -826,7 +1052,7 @@
   function rataRataSeries(semesters) {
     return [{
       label: 'Rata-rata',
-      color: '#0f5c45',
+      color: '#3b4fe0',
       points: (semesters || []).map((x) => ({
         x: `SEM ${x.semester_ke}`,
         y: x.rata_rata == null || Number.isNaN(Number(x.rata_rata)) ? null : Number(x.rata_rata),
@@ -939,7 +1165,7 @@
   function kelasSnapshotSeries(model) {
     return [{
       label: 'Rata-rata kelas',
-      color: '#0f5c45',
+      color: '#3b4fe0',
       points: (model.snapshot || []).map((row) => ({
         x: row.kelas,
         y: row.y,
@@ -973,14 +1199,14 @@
       <section class="statistik-block">
         <h3>Rata-rata per semester</h3>
         <p class="muted">Tren nilai rata-rata rapor siswa dari semester ke semester.</p>
-        ${lineChartSvg(rataRataSeries(semesters), { labels, aria: 'Grafik rata-rata per semester', height: 210, svgHeight: 210 })}
+        ${lineChartSvg(rataRataSeries(semesters), { labels, aria: 'Grafik rata-rata per semester', height: 230, fit: 'modal' })}
       </section>
       <section class="statistik-block">
         <h3>Tren nilai mapel</h3>
         <p class="muted">Pilih mapel untuk membandingkan garis nilai lintas semester.</p>
         <div class="chip-row">${chips || '<span class="muted">Tidak ada data mapel.</span>'}</div>
         ${selected.length
-          ? lineChartSvg(mapelSeriesFromTrend(trend, selected, keys), { labels, aria: 'Grafik tren nilai mapel', height: 230, svgHeight: 230 })
+          ? lineChartSvg(mapelSeriesFromTrend(trend, selected, keys), { labels, aria: 'Grafik tren nilai mapel', height: 250, fit: 'modal' })
           : '<div class="empty" style="padding:1.5rem 0.5rem">Pilih minimal satu mapel.</div>'}
       </section>`;
   }
@@ -1010,9 +1236,8 @@
           ? lineChartSvg(kelasSnapshotSeries(model), {
             labels: snapLabels,
             aria: 'Grafik rata-rata nilai per kelas',
-            height: 230,
-            svgHeight: 230,
-            width: Math.max(560, snapLabels.length * 48),
+            height: 250,
+            fit: 'modal',
           })
           : '<div class="empty" style="padding:1.5rem 0.5rem">Tidak ada data rata-rata kelas.</div>'}
       </section>
@@ -1023,7 +1248,7 @@
         ${!hasTren
           ? '<p class="muted">Perlu lebih dari satu semester pada filter untuk menampilkan tren.</p>'
           : (selected.length
-            ? lineChartSvg(kelasTrenSeries(model, selected), { labels: trenLabels, aria: 'Grafik tren rata-rata per kelas', height: 230, svgHeight: 230 })
+            ? lineChartSvg(kelasTrenSeries(model, selected), { labels: trenLabels, aria: 'Grafik tren rata-rata per kelas', height: 250, fit: 'modal' })
             : '<div class="empty" style="padding:1.5rem 0.5rem">Pilih minimal satu kelas.</div>')}
       </section>`;
   }
@@ -1084,18 +1309,17 @@
     const preview = lineChartSvg(kelasSnapshotSeries(model), {
       labels: snapLabels,
       aria: 'Pratinjau rata-rata per kelas',
-      height: 170,
-      svgHeight: 170,
-      width: Math.max(480, snapLabels.length * 44),
+      height: 250,
+      fit: 'wide',
     });
     return `<section class="panel statistik-kelas-panel">
       <div class="panel-head">
         <div>
-          <h2 style="color:#0f5c45">Statistik rata-rata per kelas</h2>
+          <h2>Statistik rata-rata per kelas</h2>
           <p>Grafik garis rata-rata nilai rapor antar kelas sesuai filter aktif.</p>
         </div>
         <div class="panel-actions">
-          <button type="button" class="btn primary" id="btnStatistikKelas" title="Buka statistik lengkap">Statistik</button>
+          <button type="button" class="btn primary btn-sm" id="btnStatistikKelas" title="Buka statistik lengkap">${icon('chart')}Statistik</button>
         </div>
       </div>
       ${preview}
@@ -1112,33 +1336,34 @@
         <td class="center">${i + 1}</td>
         <td>${esc(s.nis)}</td>
         <td>${esc(s.nisn)}</td>
-        <td><button type="button" class="linkish" data-open-siswa="${esc(s.id)}">${esc(s.nama)}</button></td>
+        <td class="nama-col"><button type="button" class="linkish" data-open-siswa="${esc(s.id)}">${esc(s.nama)}</button></td>
         <td class="center">${esc(s.jk)}</td>
         ${scores}
         <td class="num"><strong>${fmt(s.jumlah, 0)}</strong></td>
         ${excelScoreCell(s.rata_rata, g.kelas, kktpMap, 1, { asRata: true })}
-        <td class="center"><span class="badge rank">#${fmt(s.rank, 0)}</span></td>
+        <td class="center">${rankPill(s.rank)}</td>
       </tr>`;
     }).join('');
 
     const previewAttrs = `data-tahun="${esc(g.tahun_ajaran)}" data-semester-ke="${esc(g.semester_ke)}" data-kelas="${esc(g.kelas)}"`;
     return `<section class="panel">
       <div class="panel-head">
-        <div>
-          <h2>SEM ${g.semester_ke} · ${esc(g.semester)}</h2>
-          <p>Tahun ajaran ${esc(g.tahun_ajaran)} · Kelas ${esc(g.kelas)} · ${siswa.length} siswa</p>
-        </div>
-        <div class="panel-side">
-          <div class="panel-actions">
-            <button type="button" class="btn primary btn-sm" data-preview-kelas data-print="0" ${previewAttrs}>Preview nilai &amp; rangking</button>
-            <button type="button" class="btn ghost btn-sm" data-preview-kelas data-print="1" ${previewAttrs}>Cetak / PDF</button>
-            <button type="button" class="btn ghost btn-sm" data-preview-rapor data-print="0" ${previewAttrs}>Preview pengambilan rapor</button>
+        <div class="group-title">
+          <span class="group-badge">S${esc(g.semester_ke)}</span>
+          <div>
+            <h2>Kelas ${esc(g.kelas)}</h2>
+            <p>SEM ${esc(g.semester_ke)} · ${esc(g.semester)} · ${esc(g.tahun_ajaran)} · ${siswa.length} siswa</p>
           </div>
-          ${statsHtml(g.ringkasan)}
+        </div>
+        <div class="panel-actions">
+          <button type="button" class="btn primary btn-sm" data-preview-kelas data-print="0" ${previewAttrs}>${icon('eye')}Preview nilai &amp; rangking</button>
+          <button type="button" class="btn ghost btn-sm" data-preview-kelas data-print="1" ${previewAttrs}>${icon('print')}Cetak / PDF</button>
+          <button type="button" class="btn ghost btn-sm" data-preview-rapor data-print="0" ${previewAttrs}>${icon('doc')}Preview pengambilan rapor</button>
         </div>
       </div>
+      ${statsHtml(g.ringkasan)}
       <div class="table-wrap">
-        <table>
+        <table data-m="leger">
           <thead>
             <tr>
               <th class="center">No</th>
@@ -1160,6 +1385,7 @@
 
   function renderPerSemester(data) {
     const token = ++state.renderToken;
+    $('[data-hero-stat]').hidden = !data.groups.length;
     if (!data.groups.length) {
       view.innerHTML = `<div class="empty">Tidak ada data untuk filter ini.</div>`;
       return;
@@ -1169,7 +1395,11 @@
     const sort = currentSort('per_semester');
     const mode = 'per_semester';
     const groups = data.groups;
-    const statsPanel = kelasStatistikPanelHtml(data, mode);
+    const top = topSiswaHtml(groups.flatMap((g) => (g.siswa || []).map((st) => ({
+      id: st.id, nama: st.nama, v: st.rata_rata, sub: `${g.kelas} · SEM ${g.semester_ke}`,
+    }))));
+    const statsPanel = overviewPerSemester(groups, kktpMap)
+      + `<div class="overview">${kelasStatistikPanelHtml(data, mode)}${top}</div>`;
 
     // Sedikit kelompok: render langsung. Banyak: bertahap agar UI tidak macet.
     if (groups.length <= 4) {
@@ -1223,9 +1453,9 @@
         });
       }).join('');
       return `<tr>
-        <td class="center"><span class="badge rank">#${s.rank_keseluruhan}</span></td>
+        <td class="center">${rankPill(s.rank_keseluruhan)}</td>
         <td>${esc(s.nisn)}</td>
-        <td><button type="button" class="linkish" data-open-siswa="${esc(s.id)}">${esc(s.nama)}</button>
+        <td class="nama-col"><button type="button" class="linkish" data-open-siswa="${esc(s.id)}">${esc(s.nama)}</button>
           <div class="muted">${esc(s.jk)} · NIS ${esc(s.nis)}</div></td>
         <td>${esc(s.kelas)}</td>
         <td class="center">${s.semester_count}</td>
@@ -1239,7 +1469,15 @@
       </tr>`;
     }).join('');
 
-    const statsPanel = kelasStatistikPanelHtml(data, mode);
+    const rk = data.ringkasan || {};
+    const kpis = `<div class="kpis">
+      ${kpi('siswa', 'Siswa', fmt(rk.jumlah_siswa ?? data.total_siswa, 0), `${semKeys.length} semester`, '#3b4fe0')}
+      ${kpi('target', 'Rata-rata nilai', fmtRata(rk.rata_avg), `Terendah ${fmtRata(rk.rata_min)}`, '#0f9f6e')}
+      ${kpi('star', 'Rata-rata tertinggi', fmtRata(rk.rata_max), 'lintas semester', '#7c3aed')}
+      ${kpi('chart', 'Rata-rata jumlah', fmt(rk.jumlah_avg, 0), 'total nilai per siswa', '#0ea5e9')}
+    </div>`;
+    const top = topSiswaHtml(siswa.map((st) => ({ id: st.id, nama: st.nama, v: st.rata_rata_semua, sub: st.kelas || '' })));
+    const statsPanel = `${kpis}<div class="overview">${kelasStatistikPanelHtml(data, mode)}${top}</div>`;
 
     view.innerHTML = `${statsPanel}<section class="panel">
       <div class="panel-head">
@@ -1248,12 +1486,12 @@
           <p>${data.total_siswa} siswa · urut ${sort.key === 'nama' ? 'abjad nama' : 'nilai'} (${sort.dir === 'asc' ? 'naik' : 'turun'})</p>
         </div>
         <div class="panel-actions">
-          ${can('export') ? '<a class="btn primary" id="btnExportSemuaSemester" href="#">Export Excel</a>' : ''}
-          ${statsHtml(data.ringkasan)}
+          ${can('export') ? `<a class="btn primary" id="btnExportSemuaSemester" href="#">${icon('download')}Export Excel</a>` : ''}
         </div>
       </div>
+      ${statsHtml(data.ringkasan)}
       <div class="table-wrap">
-        <table>
+        <table data-m="semua">
           <thead>
             <tr>
               ${sortHeader(mode, 'rank_keseluruhan', 'Rank', 'center')}
@@ -1333,9 +1571,8 @@
     const rataChart = lineChartSvg(rataRataSeries(s.semesters), {
       labels: semesterChartLabels(s.semesters),
       aria: 'Tren rata-rata per semester',
-      height: 160,
-      svgHeight: 160,
-      width: 420,
+      height: 220,
+      width: 480,
     });
 
     const fmtCell = (v) => {
@@ -1421,8 +1658,8 @@
             <p>Rata-rata rapor + nilai ujian praktek + nilai ujian → nilai akhir (bobot ijazah).</p>
           </div>
           <div class="panel-actions">
-            <button type="button" class="btn primary" data-preview-rekap data-print="0" data-siswa-id="${esc(s.nisn || s.id)}">Buka preview cetak</button>
-            <button type="button" class="btn ghost" data-preview-rekap data-print="1" data-siswa-id="${esc(s.nisn || s.id)}">Cetak / PDF</button>
+            <button type="button" class="btn primary" data-preview-rekap data-print="0" data-siswa-id="${esc(s.nisn || s.id)}">${icon('eye')}Buka preview cetak</button>
+            <button type="button" class="btn ghost" data-preview-rekap data-print="1" data-siswa-id="${esc(s.nisn || s.id)}">${icon('print')}Cetak / PDF</button>
           </div>
         </div>
         <div class="hasil-identitas">
@@ -1510,7 +1747,7 @@
           </div>
         </div>
         <div class="table-wrap">
-          <table>
+          <table class="table-compact">
             <thead><tr><th>Mata pelajaran</th><th class="num">Nilai</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
@@ -1534,10 +1771,10 @@
 
     view.innerHTML = `
       <div class="student-hero panel">
-        <div class="card-soft">
+        <div class="card-soft student-card">
           <div class="student-hero-head">
-            <h3>${esc(s.nama)}</h3>
-            <button type="button" class="btn primary btn-sm" id="btnStatistikNilai" title="Grafik garis statistik nilai">Statistik</button>
+            <div class="profile"><span class="ava lg">${esc(initials(s.nama))}</span><h3>${esc(s.nama)}</h3></div>
+            <button type="button" class="btn primary btn-sm" id="btnStatistikNilai" title="Grafik garis statistik nilai">${icon('chart')}Statistik</button>
           </div>
           <dl class="kv">
             <dt>NISN / ID</dt><dd>${esc(s.nisn || s.id)}</dd>
@@ -1566,7 +1803,7 @@
           </div>
         </div>
         <div class="table-wrap">
-          <table>
+          <table class="table-compact table-trend">
             <thead>
               <tr>
                 <th>Mapel</th>
@@ -1580,7 +1817,7 @@
           </table>
         </div>
       </section>
-      ${semPanels}`;
+      <div class="sem-grid">${semPanels}</div>`;
   }
 
   function renderKelolaKelas(data) {
@@ -1646,7 +1883,7 @@
           </div>
         </div>
         <div class="table-wrap">
-          <table>
+          <table data-m="list">
             <thead>
               <tr>
                 <th class="center">No</th>
@@ -1730,7 +1967,7 @@
       return `<tr>
         <td class="center">${i + 1}</td>
         <td>
-          <strong style="color:${esc(u.warna || jenisMeta.warna || '#0f5c45')}">${esc(u.judul)}</strong>
+          <strong>${esc(u.judul)}</strong>
           <div class="muted">${esc(mapelLabel)}</div>
         </td>
         <td>${esc(kelasFilterLabel(u.kelas))}</td>
@@ -1750,7 +1987,7 @@
       <section class="panel">
         <div class="panel-head">
           <div>
-            <h2 style="color:${esc(jenisMeta.warna || '#0f5c45')}">Template ${esc(jenisMeta.nama)}</h2>
+            <h2>Template ${esc(jenisMeta.nama)}</h2>
             <p>Pilih <strong>per tingkat</strong> (semua kelas X/XI/XII) atau <strong>per kelas</strong>. Daftar siswa &amp; mapel menyesuaikan pilihan.</p>
           </div>
         </div>
@@ -1793,7 +2030,7 @@
             <input type="text" id="uKet" maxlength="160" placeholder="Opsional" />
           </label>
           <div class="filter-actions" style="grid-column:1/-1">
-            <a class="btn primary" id="btnUnduhTemplateUjian" href="#">Unduh template Excel</a>
+            <a class="btn primary" id="btnUnduhTemplateUjian" href="#">${icon('download')}Unduh template Excel</a>
             <a class="btn ghost" id="btnCetakBlanko" href="#" target="_blank" rel="noopener">Cetak blanko HTML</a>
           </div>
         </form>
@@ -1820,7 +2057,7 @@
           </div>
         </div>
         <div class="table-wrap">
-          <table>
+          <table data-m="list">
             <thead>
               <tr>
                 <th class="center">No</th>
@@ -1983,7 +2220,6 @@
   }
 
   function renderUjianDetail(ujian) {
-    const warna = ujian.warna || (ujian.jenis === 'teori' ? '#1d4f91' : '#0f5c45');
     const mapelLabel = ujian.mapel_nama || ujian.mapel || '—';
     const body = (ujian.siswa || []).map((s, i) => `<tr data-row="${i}">
       <td class="center">${i + 1}</td>
@@ -2003,7 +2239,7 @@
       <section class="panel">
         <div class="panel-head">
           <div>
-            <h2 style="color:${esc(warna)}">${esc(ujian.judul)}</h2>
+            <h2>${esc(ujian.judul)}</h2>
             <p>${esc(jenisLabel)} · ${esc(mapelLabel)} · ${esc(kelasFilterLabel(ujian.kelas))} · ${esc(ujian.tahun_ajaran || '—')} · ${esc(ujian.semester || '—')}</p>
           </div>
           <div class="filter-actions">
@@ -2014,7 +2250,7 @@
           </div>
         </div>
         <div class="table-wrap" id="ujianNilaiWrap" data-ujian-id="${esc(ujian.id)}">
-          <table>
+          <table data-m="ujian">
             <thead>
               <tr>
                 <th class="center">No</th>
@@ -2448,7 +2684,7 @@
             </div>
           </div>
           <div class="table-wrap table-wrap-ijazah">
-            <table class="ijazah-table">
+            <table class="ijazah-table" data-m="ijazah">
               <thead>
                 <tr>
                   ${sortHeader(mode, 'rank', '#', 'center')}
@@ -2496,11 +2732,11 @@
             <p>Per angkatan, dikelompokkan mapel yang sama. Font hitam; merah jika di bawah KKTP. Latar putih/biru/hijau hanya jika teori sudah ada.</p>
           </div>
           <div class="panel-actions">
-            <a class="btn primary" id="btnExportIjazah" href="#">Export Excel</a>
+            <a class="btn primary" id="btnExportIjazah" href="#">${icon('download')}Export Excel</a>
           </div>
         </div>
         ${bobotFormHtml(data.bobot, data)}
-        <div class="stats" style="margin:0.75rem 0">
+        <div class="stats">
           <div class="stat">Angkatan<strong>${fmt(data.total_angkatan ?? angkatanList.length, 0)}</strong></div>
           <div class="stat">Kelompok<strong>${fmt(data.total_kelompok, 0)}</strong></div>
           <div class="stat">Siswa<strong>${fmt(data.total_siswa, 0)}</strong></div>
@@ -2588,13 +2824,13 @@
             <p>NISN ${esc(s.nisn)} · ${(s.kelas_list || []).join(' → ')} · ${s.semester_count} semester (X–XII)</p>
           </div>
           <div class="filter-actions">
-            <a class="btn primary" id="btnExportIjazahDetail" href="#">Export Excel</a>
+            <a class="btn primary" id="btnExportIjazahDetail" href="#">${icon('download')}Export Excel</a>
             <button type="button" class="btn ghost" data-ijazah-back>Kembali</button>
           </div>
         </div>
         ${ijazahPreviewMetaFormHtml(previewId, previewMeta)}
         ${bobotFormHtml(data.bobot, data)}
-        <div class="stats" style="margin:0.75rem 0">
+        <div class="stats">
           <div class="stat">Mapel<strong>${fmt(s.ringkasan.mapel_count, 0)}</strong></div>
           <div class="stat">Rata rataan<strong>${fmtRata(s.ringkasan.rata_rataan)}</strong></div>
           <div class="stat">Rata praktek<strong>${fmtRata(s.ringkasan.rata_praktek)}</strong></div>
@@ -2602,7 +2838,7 @@
           <div class="stat">Rata ijazah<strong>${fmt(s.ringkasan.rata_ijazah, 0)}</strong></div>
         </div>
         <div class="table-wrap table-wrap-ijazah">
-          <table class="ijazah-table ijazah-table-detail">
+          <table class="ijazah-table ijazah-table-detail" data-m="ijazah-detail">
             <thead>
               <tr>
                 <th class="center">#</th>
@@ -2639,6 +2875,8 @@
         || state.mode === 'kelola_user'
         || state.mode === 'kktp';
     }
+    syncShell();
+    syncFilterSummary();
   }
 
   function renderKktpIntervalPreview(kktp) {
@@ -2770,7 +3008,7 @@
       <section class="panel">
         <div class="panel-head">
           <div>
-            <h2 style="color:#0f5c45">${edit ? 'Edit pengguna' : 'Tambah pengguna'}</h2>
+            <h2>${edit ? 'Edit pengguna' : 'Tambah pengguna'}</h2>
             <p>${roleHelp}</p>
           </div>
         </div>
@@ -2814,7 +3052,7 @@
           </div>
         </div>
         <div class="table-wrap">
-          <table>
+          <table data-m="list">
             <thead>
               <tr>
                 <th class="center">#</th>
@@ -2875,7 +3113,7 @@
       <section class="panel">
         <div class="panel-head">
           <div>
-            <h2 style="color:#0f5c45">Impor data Excel</h2>
+            <h2>Impor data Excel</h2>
             <p>Jalankan di hosting dengan mengunggah file dari komputer atau menempel tautan cloud (Google Drive / Dropbox / URL langsung).</p>
           </div>
         </div>
@@ -2937,7 +3175,7 @@
           </div>
         </div>
         <div class="table-wrap">
-          <table>
+          <table data-m="list">
             <thead>
               <tr>
                 <th class="center">No</th>
@@ -2989,7 +3227,7 @@
       <section class="panel" id="panelUpdateApp">
         <div class="panel-head">
           <div>
-            <h2 style="color:#0f5c45">Update aplikasi</h2>
+            <h2>Update aplikasi</h2>
             <p>Ambil versi terbaru dari GitHub. Di hosting tanpa git dipakai unduhan ZIP. Data sekolah, Excel, dan <code>config.php</code> tidak ikut berubah.</p>
             ${meta}
           </div>
@@ -3033,7 +3271,7 @@
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2 style="color:#0f5c45">Edit sekolah</h2>
+              <h2>Edit sekolah</h2>
               <p>Ubah nama, alamat, kepala sekolah, dan logo sekolah aktif.</p>
             </div>
           </div>
@@ -3153,18 +3391,18 @@
       <section class="panel">
         <div class="panel-head">
           <div>
-            <h2 style="color:#0f5c45">Statistik pemakaian</h2>
+            <h2>Statistik pemakaian</h2>
             <p>Nama sekolah yang pernah memakai tetap tersimpan (tidak ikut terhapus saat slot di-reset). Sekolah 1 / utama tidak dihitung. Hitungan “kali” naik jika nama yang sama memakai ulang slot yang sama.</p>
           </div>
         </div>
-        <div class="stats" style="margin-bottom:0.85rem">
+        <div class="stats">
           <div class="stat"><strong>${esc(String(usage.pernah || 0))}</strong>pernah memakai</div>
           <div class="stat"><strong>${esc(String(usage.sedang_pakai || 0))}</strong>sedang dipakai</div>
           <div class="stat"><strong>${esc(String(usage.siap || 0))}</strong>siap dipakai</div>
           <div class="stat"><strong>${esc(String(usage.total_slots || 0))}</strong>slot non-utama</div>
         </div>
         <div class="table-wrap">
-          <table>
+          <table data-m="list" data-m-title="2">
             <thead>
               <tr>
                 <th class="center">No</th>
@@ -3183,7 +3421,7 @@
       <section class="panel">
         <div class="panel-head">
           <div>
-            <h2 style="color:#0f5c45">Pengaturan sekolah</h2>
+            <h2>Pengaturan sekolah</h2>
             <p>Semua sekolah berstatus aktif (100 slot: SCH01–SCH100). Data siswa/Excel <strong>terpisah per sekolah</strong>. Login menampilkan sekolah <strong>belum terpakai</strong> (kecuali Sekolah 1). Sekolah non-utama yang sudah dipakai otomatis <strong>reset setelah 7 hari</strong>. Sekolah 1 tidak di-reset. Ganti password default setelah login.</p>
           </div>
           <div class="panel-actions">
@@ -3191,7 +3429,7 @@
           </div>
         </div>
         <div class="table-wrap sekolah-list">
-          <table>
+          <table data-m="list" data-m-title="2">
             <thead>
               <tr>
                 <th class="center">No</th>
@@ -3357,7 +3595,9 @@
       }
 
       if (state.mode === 'per_siswa' && !f.id) {
-        view.innerHTML = `<div class="empty">Pilih <strong>ID siswa (NISN)</strong> di filter, atau pakai tombol <strong>Cari siswa</strong>.</div>`;
+        view.innerHTML = `<div class="empty"><span class="empty-ico">${icon('search')}</span>
+          <p>Pilih <strong>ID siswa (NISN)</strong> di filter, atau pakai tombol <strong>Cari siswa</strong>.</p>
+          <button type="button" class="btn primary" data-proxy="btnCariSiswa">${icon('search')}Cari siswa</button></div>`;
         return;
       }
 
@@ -3424,6 +3664,7 @@
     } else {
       loadView();
     }
+    window.scrollTo({ top: 0 });
   }
 
   function closeSiswaSearch() {
@@ -3435,7 +3676,7 @@
     const list = $('#siswaSearchResults');
     if (list) list.innerHTML = '';
     const meta = $('#siswaSearchMeta');
-    if (meta) meta.textContent = 'Ketikan untuk mencari.';
+    if (meta) meta.textContent = 'Ketik untuk mencari.';
   }
 
   function renderSiswaSearchResults(q) {
@@ -3521,6 +3762,7 @@
       }
     }
     loadView();
+    window.scrollTo({ top: 0 });
   }
 
   document.querySelectorAll('.tab[data-mode]').forEach((tab) => {
@@ -3784,6 +4026,7 @@
           const res = await api('get_ujian', { id });
           state.ujianDetail = res.ujian;
           renderUjianDetail(res.ujian);
+          window.scrollTo({ top: 0 });
         } catch (err) {
           showStatus(err.message, true);
         }
@@ -3831,6 +4074,7 @@
       fillSiswaSelect();
       $('#fSiswa').value = ijazahSiswa.dataset.ijazahSiswa;
       loadView();
+      window.scrollTo({ top: 0 });
       return;
     }
 
